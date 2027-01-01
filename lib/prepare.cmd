@@ -1,7 +1,9 @@
 @echo off
 setlocal EnableExtensions
 set "PATH=X:\Windows\System32;X:\Windows;X:\Windows\System32\wbem"
+echo Starting WinPE
 wpeinit
+echo Loading storage driver
 drvload X:\Drivers\vioscsi\vioscsi.inf > X:\driver-load.txt 2>&1
 if errorlevel 1 goto fail
 (
@@ -14,6 +16,7 @@ echo assign letter=W
 echo list volume
 echo exit
 )>X:\letters.txt
+echo Locating system and Windows volumes
 diskpart /s X:\letters.txt >X:\parts.txt 2>&1
 if errorlevel 1 goto fail
 if not exist W:\Windows\System32\config\SYSTEM goto fail
@@ -25,10 +28,12 @@ if errorlevel 1 goto fail
 copy X:\driver-load.txt "%LOG%\" >nul
 copy X:\parts.txt "%LOG%\" >nul
 md "%LOG%\scratch"
+echo Adding VirtIO drivers
 dism.exe /English /Image:W:\ /ScratchDir:%LOG%\scratch /Add-Driver /Driver:X:\Drivers /Recurse >"%LOG%\drivers.txt" 2>&1
 if errorlevel 1 goto fail
 dism.exe /English /Image:W:\ /Get-Drivers /Format:Table >"%LOG%\drivercheck.txt" 2>&1
 if errorlevel 1 goto fail
+echo Creating boot files for @FIRMWARE@
 if "@FIRMWARE@"=="UEFI" goto efi
 if not "@FIRMWARE@"=="BIOS" goto fail
 bootsect.exe /nt60 S: /mbr /force >"%LOG%\bootsect.txt" 2>&1

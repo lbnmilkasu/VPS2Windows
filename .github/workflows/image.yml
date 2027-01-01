@@ -25,7 +25,7 @@ jobs:
         run: |
           df -h /var/tmp
           sudo apt-get -q update
-          sudo apt-get -y --no-install-recommends install wimtools ntfs-3g dosfstools fdisk qemu-system-x86 seabios genisoimage
+          sudo apt-get -y --no-install-recommends install wimtools ntfs-3g dosfstools fdisk qemu-system-x86 seabios genisoimage tesseract-ocr tesseract-ocr-eng
           sudo modprobe loop
           sudo modprobe fuse
           sudo env GITHUB_ACTIONS=true python3 -B -I -u tests/smoke.py "$FIRMWARE"

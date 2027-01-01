@@ -21,6 +21,7 @@ if __name__ == "__main__":
         raise SystemExit("Run via the isolated image workflow")
     with tempfile.TemporaryDirectory(prefix="vps2w-test-", dir="/var/tmp") as tmp:
         work = Path(tmp)
+        (work / "ci-ocr").touch()
         if shutil.disk_usage(work).free < 18*1024**3:
             raise SystemExit("The runner needs at least 18 GiB free")
         host = {"firmware": firmware}

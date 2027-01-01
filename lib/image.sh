@@ -172,9 +172,10 @@ run_pe() {
     # BIOS or UEFI on its only writable device, a regular image file.
     [[ -f $RAW && ! -L $RAW && $(stat -c %s "$RAW") == "$DISK_BYTES" ]] || fail 'Image changed'
     [[ -z $(losetup -j "$RAW") ]] || fail 'Image still attached'
-    timeout -k 30s 45m qemu-system-x86_64 -accel tcg,thread=multi -machine pc \
-        -cpu max -smp 2 -m "$GUEST_MIB" -no-reboot -display none -nic none \
-        -monitor none -serial none -device virtio-scsi-pci,id=scsi0,disable-modern=on \
+    if [[ -f "$WORK/ci-ocr" ]]; then touch ci-ocr; fi
+    python3 -u "$LIB_DIR/winpe.py" qemu-system-x86_64 -accel tcg,thread=single -machine pc \
+        -cpu Nehalem -smp 1 -m "$GUEST_MIB" -no-reboot -display none -nic none \
+        -monitor none -serial file:serial.log -device virtio-scsi-pci,id=scsi0,disable-modern=on \
         -drive file=../windows.raw,format=raw,if=none,id=win,cache=writeback \
         -device scsi-hd,bus=scsi0.0,drive=win -cdrom WinPE.iso -boot order=d \
         || fail 'Offline Windows PE timed out or exited abnormally'

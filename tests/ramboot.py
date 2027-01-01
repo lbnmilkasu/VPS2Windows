@@ -26,8 +26,7 @@ def run(work):
     (work / "busybox-pkg").mkdir()
     shutil.copyfile(shutil.which("busybox"), work / "busybox-pkg/busybox")
     (work / "busybox-pkg/busybox").chmod(0o755)
-    boot.call("gcc", "-O2", "-static", "-o", str(work / "transfer"),
-              str(project / "boot/transfer.c"), "-lcrypto", "-ldl", "-pthread")
+    boot.call("bash", str(project / "lib/build-transfer.sh"), str(work / "transfer"))
     disk = work / "fake.raw"
     with disk.open("xb") as out:
         out.truncate(SIZE)

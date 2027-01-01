@@ -13,17 +13,31 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get -qq update
-          sudo apt-get install -y fdisk gcc libssl-dev busybox-static cpio
+          sudo apt-get install -y fdisk gcc libssl-dev libzstd-dev zlib1g-dev busybox-static cpio
       - name: Syntax and static binary
         run: |
           for file in install.sh lib/*.sh; do bash -n "$file"; done
           busybox sh -n boot/init
-          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -static -o "$RUNNER_TEMP/transfer" boot/transfer.c -lcrypto -ldl -pthread
+          bash lib/build-transfer.sh "$RUNNER_TEMP/transfer"
           file "$RUNNER_TEMP/transfer" | grep 'statically linked'
       - name: Test only regular files and synthetic host descriptions
         run: |
           python3 -m unittest discover -s tests -v
           if test -f tests/test_generator.js; then node tests/test_generator.js; fi
+  ubuntu-2604:
+    runs-on: ubuntu-24.04
+    container: ubuntu:26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check the static link with Ubuntu 26.04 OpenSSL
+        run: |
+          apt-get -qq update
+          apt-get install -y --no-install-recommends gcc libc6-dev libssl-dev libzstd-dev zlib1g-dev file
+          bash lib/build-transfer.sh /tmp/transfer
+          file /tmp/transfer | grep 'statically linked'
   ramboot:
     # Never run pull request code as root in this job.
     if: github.event_name != 'pull_request'
@@ -36,5 +50,5 @@ jobs:
       - name: Test the offline boot and copy on a temporary file in QEMU
         run: |
           sudo apt-get -qq update
-          sudo apt-get install -y --no-install-recommends linux-image-virtual qemu-system-x86 seabios busybox-static zstd cpio fdisk grub-common libssl-dev
+          sudo apt-get install -y --no-install-recommends linux-image-virtual qemu-system-x86 seabios busybox-static zstd cpio fdisk grub-common libssl-dev libzstd-dev zlib1g-dev
           sudo env GITHUB_ACTIONS=true python3 -I -B -u tests/ramboot.py

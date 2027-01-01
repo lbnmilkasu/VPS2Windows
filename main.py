@@ -34,7 +34,10 @@ def check():
         raise RuntimeError("Requires systemd as the running init system")
     if os.path.lexists(CONFIG):
         raise RuntimeError("Existing GRUB custom.cfg will not be overwritten")
-    return preflight.inspect_host()
+    host = preflight.inspect_host()
+    if subprocess.run(["systemctl", "is-active", "--quiet", UNIT]).returncode == 0:
+        raise RuntimeError("An installation is already running. Check journalctl -fu " + UNIT)
+    return host
 
 
 def generated_password():
@@ -109,14 +112,14 @@ def start_worker(host, settings, password):
         shutil.copytree(PROJECT / folder, src / folder, ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copyfile(PROJECT / "main.py", src / "main.py")
     auth = work / "request"
-    with auth.open("x") as f:
-        json.dump([host, settings, password], f)
     try:
+        with auth.open("x") as f:
+            json.dump([host, settings, password], f)
         subprocess.run(["systemd-run", "--unit=" + UNIT, "--collect",
                         "--property=WorkingDirectory=" + str(work), "--property=UMask=0077",
                         "--property=TimeoutStopSec=90", "/usr/bin/python3", "-I", "-B", "-u",
                         str(src / "main.py"), "--worker"], check=True)
-    except Exception:
+    except BaseException:
         auth.unlink(missing_ok=True)
         raise
     print("Started. You can disconnect. / بدأ التثبيت. يمكنك إغلاق SSH."
@@ -202,7 +205,7 @@ def main():
     if args.check:
         print("Basic preflight passed. No installation started. Boot compatibility is not guaranteed.")
         return
-    # Python text streams on /dev/tty cannot be opened in seekable r+ mode.
+    # Piped installers read confirmations from the controlling terminal only.
     with open("/dev/tty", "rb+", buffering=0) as raw:
         import io
         with io.TextIOWrapper(raw, encoding="utf-8", line_buffering=True) as tty:

@@ -59,7 +59,10 @@ def build(work, project, host, geometry):
     for d in ("bin", "dev", "proc", "sys"):
         (stage / d).mkdir()
     os.mknod(stage / "dev/console", stat.S_IFCHR | 0o600, os.makedev(5, 1))
-    busybox = next((work / "busybox-pkg").rglob("busybox"))
+    busybox = next((p for p in (work / "busybox-pkg").rglob("busybox")
+                    if p.is_file() and os.access(p, os.X_OK)), None)
+    if busybox is None:
+        raise RuntimeError("The busybox-static package has no executable")
     tools = set(output(str(busybox), "--list").split())
     needed = set("sh mount cat grep tr sha256sum xxd dd touch insmod sleep reboot sync poweroff".split())
     if not needed <= tools:

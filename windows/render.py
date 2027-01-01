@@ -31,7 +31,7 @@ def _scope(value):
     if network.prefixlen == 32:
         return str(_ipv4(str(network.network_address)))
     if not network.prefixlen or network.is_loopback or network.is_multicast:
-        raise ValueError("Use 'any' explicitly for unrestricted RDP")
+        raise ValueError("Enter a trusted IPv4 address or CIDR, or press Enter for any network")
     return str(network)
 
 

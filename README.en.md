@@ -12,21 +12,23 @@ This experimental installer replaces Linux with English Windows Server 2022 Stan
 Open an interactive SSH session as root. Run this compatibility check first. It downloads project files into a temporary directory, checks the host and exits without installing packages or changing the bootloader.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/lbnmilkasu/VPS2Windows/v0.1.0/install.sh | bash -s -- --check
+curl -fsSL https://raw.githubusercontent.com/lbnmilkasu/VPS2Windows/v0.2.0/install.sh | bash -s -- --check
 ```
 
 Review the [installer](main.py), [Microsoft evaluation requirements](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2022) and [license terms](https://www.microsoft.com/en-us/useterms). To install, run the following command.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/lbnmilkasu/VPS2Windows/v0.1.0/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/lbnmilkasu/VPS2Windows/v0.2.0/install.sh | bash
 ```
 
 An audited local checkout can be run with `python3 -I -B main.py --check` and then `python3 -I -B main.py`.
 
-1. Check the network and disk details. Enter `YES` if you accept the prerequisites and have a recovery snapshot.
-2. Choose a trusted client IPv4 address or CIDR for RDP. The current public SSH client address is suggested when available. A changing client IP can lock you out. Entering `any` exposes TCP 3389 to the internet.
-3. Save the random **Administrator password** in your password manager. The terminal shows it only once, before the final prompt. Avoid recorded SSH sessions and shared consoles.
-4. Type the exact erase phrase including the disk path. Any other input cancels. The install runs in a systemd service and continues after SSH disconnects. Follow progress with `journalctl -fu vps2windows.service` until reboot. Do not power-cycle the VPS during transfer.
+1. Check the network and disk. Type `y` and press Enter if you accept the prerequisites and have a recovery snapshot.
+2. At the RDP prompt, pressing **Enter with no input allows connections from the entire internet** on TCP 3389 with NLA. To limit access, type a trusted IPv4 address or CIDR instead. A changing client address can lock you out.
+3. Save the random **Administrator password** and connection link. The terminal only shows the password once. A new attempt generates a different password. Avoid recorded or shared consoles.
+4. Check the displayed disk again. Type `y` and press Enter to **erase the whole disk** and install Windows. Any other answer at either confirmation cancels the installation.
+
+The live log opens automatically. Each ISO shows its download percentage, transferred MiB and verification status. Ctrl+C during live progress detaches the viewer. The systemd service continues after you disconnect. To rejoin before the automatic reboot, run `journalctl -fu vps2windows.service`. Do not power-cycle the VPS during transfer.
 
 After Windows starts, open the [RDP file generator](https://lbnmilkasu.github.io/VPS2Windows/) and download the connection file. The optional IP in the URL fragment stays in your browser. This tool works offline from [docs/index.html](docs/index.html) and never requests the password. For NAT or DHCP, check your provider's public IP and external port. Allow TCP 3389 from your trusted source in the provider firewall. Only Windows Firewall is configured automatically.
 
@@ -50,4 +52,4 @@ If a preparation failure leaves Linux running, inspect the journal. Treat your r
 
 ## Tests
 
-Run `python3 -m unittest discover -s tests -v` on Linux with GCC, libssl-dev, fdisk and Bash, plus `node tests/test_generator.js`. Tests use synthetic fixtures and regular files. CI also boots the transfer environment in an isolated QEMU guest. The manual offline image workflow builds and checks a disposable image and keeps no Windows artifacts. These checks do not verify networking or interactive desktop login on a new provider.
+Run `python3 -m unittest discover -s tests -v` on Linux with GCC, libmd-dev, fdisk and Bash, plus `node tests/test_generator.js`. Tests use synthetic fixtures and regular files. CI also boots the transfer environment in an isolated QEMU guest. The manual offline image workflow builds and checks a disposable image and keeps no Windows artifacts. These checks do not verify networking or interactive desktop login on a new provider.

@@ -12,6 +12,7 @@ import string
 import subprocess
 import sys
 import tempfile
+import time
 
 PROJECT = Path(__file__).resolve().parent
 sys.path.insert(0, str(PROJECT))
@@ -26,7 +27,7 @@ CONFIG = Path("/boot/grub/custom.cfg")
 def check():
     if sys.version_info < (3, 8):
         raise RuntimeError("Python 3.8 or newer is required")
-    for cmd in ("curl", "systemd-run", "systemctl", "ip", "findmnt", "lsblk",
+    for cmd in ("curl", "systemd-run", "systemctl", "journalctl", "ip", "findmnt", "lsblk",
                 "apt-get", "grub-editenv", "grub-reboot", "grub-script-check"):
         if not shutil.which(cmd):
             raise RuntimeError("Missing command: " + cmd)
@@ -57,20 +58,11 @@ def prompt(tty, label):
     return text.strip()
 
 
-def default_scope():
-    try:
-        addr = ipaddress.IPv4Address(os.environ.get("SSH_CONNECTION", "").split()[0])
-        return str(addr) if addr.is_global and not addr.is_multicast else ""
-    except (IndexError, ValueError):
-        return ""
-
-
 def authorize(tty, host):
     disk = host["disk"]
     network = host["network"]
-    client = default_scope()
-    print("\nWARNING / تحذير: This replaces Linux and ERASES EVERY PARTITION on", disk,
-          "\nسيُمسح القرص بالكامل. تأكد من امتلاك نسخة احتياطية خارج الخادم وطريقة لاستعادتها."
+    print("\nWARNING: This replaces Linux and ERASES EVERY PARTITION on", disk,
+          "\nKeep a backup outside the VPS and know how to restore it."
           "\nThis is experimental. A failed boot may require provider recovery."
           "\nWindows Server 2022 Standard Evaluation (English desktop), 180-day evaluation."
           "\nReview the Microsoft evaluation requirements and terms before continuing:"
@@ -78,30 +70,46 @@ def authorize(tty, host):
           "\nhttps://www.microsoft.com/en-us/useterms"
           "\nConfirm your provider allows Windows, any required registration is complete,"
           "\nyou accept the applicable terms, and you have a recovery snapshot.", file=tty)
-    if prompt(tty, "Type YES to continue / اكتب YES للمتابعة:") != "YES":
+    if prompt(tty, "Continue? [y/N]") != "y":
         raise RuntimeError("Cancelled")
-    print("\nRDP will require NLA. Enter a trusted client IPv4 or CIDR."
-          "\nاكتب عنوان جهازك أو شبكة موثوقة، أو any للسماح بالاتصال من الإنترنت."
-          "\nA changing client IP can lock you out. 'any' exposes RDP to the internet.", file=tty)
-    scope = prompt(tty, "RDP access" + (f" [{client}]" if client else "") + ":") or client
-    if not scope:
-        raise ValueError("An explicit source address or 'any' is required")
+    print("\nRDP requires NLA. Press Enter to allow connections from the entire internet (TCP 3389)."
+          "\nFor restricted access, type a trusted IPv4 address or CIDR instead.", file=tty)
+    scope = prompt(tty, "RDP access [Enter = any network]:") or "any"
     password = generated_password()
     settings = dict(network, hostname="WIN-" + secrets.token_hex(5).upper(), rdp_scope=scope)
     with tempfile.TemporaryDirectory() as test:
         render(Path(test), settings, password)
     address = str(ipaddress.IPv4Interface(network["address"]).ip)
-    print("\nSave this now / احفظ بيانات الدخول الآن. لن تظهر كلمة المرور مجددًا."
+    print("\nSave these credentials now. The password will only be shown once."
           f"\nAddress: {address}:3389 (use provider public IPv4 for NAT)"
           f"\nUser: Administrator\nPassword: {password}\nAllowed from: {scope}"
-          f"\nRDP file / ملف الاتصال: {WEB}#{address}"
+          f"\nRDP file: {WEB}#{address}"
           "\nFor DHCP/NAT confirm the public IP and inbound port with your provider."
-          "\nThis command installs dependencies, builds Windows and automatically reboots."
-          "\nبعد التأكيد سيستمر التثبيت حتى لو أغلقت SSH وسيُعاد التشغيل تلقائيًا.", file=tty)
-    expected = "ERASE " + disk
-    if prompt(tty, f"Type exactly '{expected}' to erase the disk, anything else cancels:") != expected:
+          "\nInstallation continues after SSH disconnects and reboots the VPS automatically.", file=tty)
+    if prompt(tty, f"Erase ALL data on {disk} and install Windows? [y/N]") != "y":
         raise RuntimeError("Cancelled before staging")
     return settings, password
+
+
+def follow_progress(work):
+    # Filter by this run so a retry never displays the previous failure.
+    journal = ["journalctl", "--no-pager", "--quiet", "--output=cat",
+               "--identifier=" + work.name, "--cursor-file=" + str(work / "journal.cursor")]
+    print("Live progress (Ctrl+C detaches the viewer and leaves installation running).", flush=True)
+    try:
+        while True:
+            active = subprocess.run(["systemctl", "is-active", "--quiet", UNIT]).returncode == 0
+            # Read after the state check to include errors from short-lived workers.
+            subprocess.run(journal, check=True)
+            if not active:
+                print("The service has stopped. Check the last messages for a reboot or an error.")
+                return
+            time.sleep(2)
+    except KeyboardInterrupt:
+        print("\nDetached from live progress.")
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"Live progress unavailable: {exc}", file=sys.stderr)
+    print("To follow again: journalctl -fu " + UNIT)
 
 
 def start_worker(host, settings, password):
@@ -116,14 +124,17 @@ def start_worker(host, settings, password):
         with auth.open("x") as f:
             json.dump([host, settings, password], f)
         subprocess.run(["systemd-run", "--unit=" + UNIT, "--collect",
+                        "--setenv=LC_ALL=C.UTF-8",
+                        "--property=SyslogIdentifier=" + work.name,
                         "--property=WorkingDirectory=" + str(work), "--property=UMask=0077",
                         "--property=TimeoutStopSec=90", "/usr/bin/python3", "-I", "-B", "-u",
                         str(src / "main.py"), "--worker"], check=True)
     except BaseException:
         auth.unlink(missing_ok=True)
         raise
-    print("Started. You can disconnect. / بدأ التثبيت. يمكنك إغلاق SSH."
-          f"\nFollow before reboot: journalctl -fu {UNIT}\nPrivate staging directory: {work}")
+    print("Started. You can disconnect."
+          f"\nFollow on reconnect: journalctl -fu {UNIT}\nPrivate staging directory: {work}")
+    follow_progress(work)
 
 
 def same_target(initial):
@@ -217,5 +228,5 @@ if __name__ == "__main__":
     try:
         main()
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError, KeyboardInterrupt) as exc:
-        print("Stopped / توقف التثبيت:", exc, file=sys.stderr)
+        print("Stopped:", exc, file=sys.stderr)
         sys.exit(1)

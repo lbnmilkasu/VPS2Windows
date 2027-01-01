@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 if sys.platform == "linux":
     import main
@@ -27,13 +27,19 @@ class EntryTests(unittest.TestCase):
                          ram_mib=4000, network=dict(address="192.0.2.123/24", gateway="192.0.2.1",
                          mode="static", mac="02:01:02:03:04:05", dns=["192.0.2.53"]))
 
-    def test_explicit_target_required(self):
-        for phrase in ("", "YES", "ERASE /dev/sda", "ERASE /dev/vda1"):
-            with self.subTest(phrase=phrase), self.assertRaises(RuntimeError):
-                main.authorize(Terminal(["YES\n", "any\n", phrase+"\n"]), self.host)
+    def test_each_confirmation_requires_y(self):
+        for phrase in ("", "yes", "YES", "n", "ERASE /dev/vda"):
+            for lines in ([phrase+"\n", "\n", "y\n"], ["y\n", "\n", phrase+"\n"]):
+                with self.subTest(lines=lines), self.assertRaisesRegex(RuntimeError, "Cancelled"):
+                    main.authorize(Terminal(lines), self.host)
+
+    def test_eof_never_grants_access_or_confirms(self):
+        for lines in ([], ["y\n"], ["y\n", "\n"]):
+            with self.subTest(lines=lines), self.assertRaisesRegex(RuntimeError, "No confirmation"):
+                main.authorize(Terminal(lines), self.host)
 
     def test_secret_and_link(self):
-        tty = Terminal(["YES\n", "198.51.100.12\n", "ERASE /dev/vda\n"])
+        tty = Terminal(["y\n", "198.51.100.12\n", "y\n"])
         config, pw = main.authorize(tty, self.host)
         self.assertEqual(len(pw), 32)
         self.assertEqual(tty.getvalue().count(pw), 1)
@@ -65,8 +71,30 @@ class EntryTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "authorized private"):
                 main.worker()
 
-    def test_default_scope_absent(self):
-        with patch.dict(os.environ, SSH_CONNECTION=""):
-            self.assertEqual(main.default_scope(), "")
-            with self.assertRaises(ValueError):
-                main.authorize(Terminal(["YES\n", "\n"]), self.host)
+    def test_blank_scope_means_any_with_or_without_ssh(self):
+        for ssh in ("", "8.8.8.8 55777 192.0.2.123 22"):
+            with self.subTest(ssh=ssh), patch.dict(os.environ, SSH_CONNECTION=ssh):
+                tty = Terminal(["y\n", "\n", "y\n"])
+                config, _ = main.authorize(tty, self.host)
+                self.assertEqual(config["rdp_scope"], "any")
+                text = tty.getvalue()
+                self.assertIn("entire internet", text)
+                self.assertIn("Allowed from: any", text)
+                self.assertIn("Erase ALL data on /dev/vda", text)
+                self.assertTrue(text.isascii())
+
+    def test_follow_reads_current_run_through_failure(self):
+        with patch.object(main.subprocess, "run", side_effect=[
+                Mock(returncode=0), Mock(), Mock(returncode=3), Mock()]) as run, \
+                patch.object(main.time, "sleep"):
+            main.follow_progress(Path("/tmp/vps2windows-fixture"))
+        commands = [c.args[0] for c in run.call_args_list]
+        self.assertEqual([c[0] for c in commands], ["systemctl", "journalctl"] * 2)
+        self.assertEqual(commands[1], commands[3])
+        self.assertIn("--identifier=vps2windows-fixture", commands[1])
+        self.assertIn("--cursor-file=/tmp/vps2windows-fixture/journal.cursor", commands[1])
+
+    def test_detaching_does_not_stop_worker(self):
+        with patch.object(main.subprocess, "run", side_effect=KeyboardInterrupt) as run:
+            main.follow_progress(Path("/tmp/vps2windows-fixture"))
+        run.assert_called_once_with(["systemctl", "is-active", "--quiet", main.UNIT])

@@ -12,7 +12,7 @@
 ادخل عبر SSH بحساب root. تحتاج إلى Bash وPython 3.8 أو أحدث وcurl وtar. يفحص هذا الأمر التوافق الأساسي دون تثبيت حزم أو تغيير الإقلاع.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/lbnmilkasu/VPS2Windows/v0.1.0/install.sh | bash -s -- --check
+curl -fsSL https://raw.githubusercontent.com/lbnmilkasu/VPS2Windows/v0.2.0/install.sh | bash -s -- --check
 ```
 
 | المكوّن | متطلبات هذا الإصدار |
@@ -31,15 +31,15 @@ curl -fsSL https://raw.githubusercontent.com/lbnmilkasu/VPS2Windows/v0.1.0/insta
 راجع [الشفرة](main.py) و[متطلبات نسخة التقييم](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2022) و[شروط Microsoft](https://www.microsoft.com/en-us/useterms) قبل التشغيل بصلاحيات root.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/lbnmilkasu/VPS2Windows/v0.1.0/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/lbnmilkasu/VPS2Windows/v0.2.0/install.sh | bash
 ```
 
-1. راجع القرص وعنوان الشبكة الظاهرين. اكتب `YES` فقط إذا كنت مستعدًا ولديك نسخة استعادة.
-2. أدخل عنوان IPv4 لجهازك أو نطاقًا موثوقًا بصيغة CIDR. يقترح المثبّت عنوان اتصال SSH العام إن وُجد. اختيار `any` يفتح RDP للإنترنت. إذا تغيّر عنوانك، قد تفقد الوصول عند تقييده.
-3. **احفظ كلمة مرور Administrator المعروضة مرة واحدة** في مدير كلمات المرور. انسخ رابط إنشاء ملف الاتصال. لا تنشر لقطة شاشة للجلسة.
-4. للتأكيد النهائي، اكتب العبارة التي يعرضها المثبّت والمحتوية على اسم القرص. إدخال أي نص آخر يلغي العملية. لا توجد كلمة مرور افتراضية أو موافقة تلقائية.
+1. راجع القرص والشبكة. إذا وافقت على الشروط ولديك نسخة استعادة، اكتب `y` واضغط Enter.
+2. عند سؤال RDP، **الضغط على Enter دون إدخال يفتح المنفذ 3389 للإنترنت كله** مع مصادقة NLA. لتقييد الوصول اكتب عنوان IPv4 موثوقًا أو نطاق CIDR. قد تفقد الوصول إذا تغيّر عنوانك.
+3. احفظ **كلمة مرور Administrator** والرابط. تظهر كلمة المرور مرة واحدة وتتغير مع كل محاولة جديدة. لا تشارك لقطة شاشة للجلسة.
+4. تأكد من اسم القرص المعروض. اكتب `y` واضغط Enter للموافقة على **مسح القرص بالكامل** وتثبيت Windows. أي إجابة أخرى في أحد سؤالي التأكيد تلغي العملية.
 
-بعد التأكيد تعمل المهمة عبر systemd حتى لو انقطع SSH. تابع التقدم قبل الإقلاع من جلسة SSH أخرى.
+يفتح سجل المتابعة تلقائيًا ويعرض نسبة تنزيل كل ملف وحجم البيانات المنقولة ونتيجة التحقق. أثناء المتابعة يمكنك ضغط `Ctrl+C` للخروج من العرض. يستمر التثبيت عبر systemd حتى لو أغلقت SSH. للعودة إلى السجل قبل إعادة التشغيل، نفّذ الأمر التالي.
 
 ```bash
 journalctl -fu vps2windows.service

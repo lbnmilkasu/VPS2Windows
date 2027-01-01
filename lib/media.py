@@ -2,6 +2,9 @@
 import hashlib
 from pathlib import Path
 import subprocess
+import time
+
+MIB = 1024 ** 2
 
 ISOS = {
     "server.iso": (
@@ -15,20 +18,57 @@ ISOS = {
 }
 
 
+def _download(temp: Path, url: str, size: int):
+    filename = temp.stem
+
+    def progress(count):
+        # Use complete lines so the progress survives journalctl and SSH reconnects.
+        print(f"Downloading {filename}  {count * 100 // size:3d}%  "
+              f"{count / MIB:.1f} / {size / MIB:.1f} MiB", flush=True)
+
+    command = ["curl", "-q", "--proto", "=https", "--proto-redir", "=https",
+               "--fail", "--silent", "--show-error", "--location", "--retry", "3",
+               "--max-filesize", str(size), "--connect-timeout", "30", "--speed-limit",
+               "1024", "--speed-time", "90", "-o", str(temp), url]
+    progress(0)
+    previous, reported = 0, time.monotonic()
+    with subprocess.Popen(command) as curl:
+        try:
+            while True:
+                try:
+                    status = curl.wait(timeout=0.5)
+                    break
+                except subprocess.TimeoutExpired:
+                    try:
+                        count = temp.stat().st_size
+                    except FileNotFoundError:  # Still connecting.
+                        count = 0
+                    now = time.monotonic()
+                    # A retry may truncate the partial file. Report the new count.
+                    if count < size and (count < previous or (count - previous) * 20 >= size
+                                         or now - reported >= 5):
+                        progress(count)
+                        previous, reported = count, now
+        finally:
+            if curl.poll() is None:
+                curl.kill()  # Popen's context manager reaps the child on exit.
+    if status:
+        raise subprocess.CalledProcessError(status, command)
+    if temp.stat().st_size != size:
+        raise RuntimeError(f"Unexpected size for {filename}")
+    progress(size)
+
+
 def fetch(work: Path):
     for filename, (url, size, expected) in ISOS.items():
-        print(f"Downloading and checking {filename} ({size // 1048576} MiB)", flush=True)
         temp = work / (filename + ".part")
-        subprocess.run(["curl", "-q", "--proto", "=https", "--proto-redir", "=https",
-                        "--fail", "--silent", "--show-error", "--location", "--retry", "3",
-                        "--max-filesize", str(size), "--connect-timeout", "30", "--speed-limit",
-                        "1024", "--speed-time", "90", "-o", str(temp), url], check=True)
+        _download(temp, url, size)
+        print(f"Verifying SHA-256 for {filename}...", flush=True)
         digest = hashlib.sha256()
-        if temp.stat().st_size != size:
-            raise RuntimeError(f"Unexpected size for {filename}")
         with temp.open("rb") as stream:
             for data in iter(lambda: stream.read(4 * 1024 * 1024), b""):
                 digest.update(data)
         if digest.hexdigest() != expected:
             raise RuntimeError(f"SHA-256 mismatch for {filename}")
         temp.rename(work / filename)
+        print(f"Verified {filename} (size and SHA-256)", flush=True)

@@ -48,6 +48,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Follow a temporary service in the live log viewer
+        run: sudo env GITHUB_ACTIONS=true python3 -I -B -u tests/journal.py
       - name: Test the offline boot and copy on a temporary file in QEMU
         run: |
           sudo apt-get -qq update

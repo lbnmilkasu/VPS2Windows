@@ -1,0 +1,31 @@
+name: Offline image test
+on:
+  workflow_dispatch:
+    inputs:
+      firmware:
+        description: Target layout for a temporary regular image file
+        type: choice
+        options:
+          - bios
+          - uefi
+        required: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install dependencies and build a disposable disk
+        env:
+          FIRMWARE: ${{ inputs.firmware }}
+        run: |
+          df -h /var/tmp
+          sudo apt-get -q update
+          sudo apt-get -y --no-install-recommends install wimtools ntfs-3g dosfstools fdisk qemu-system-x86 seabios genisoimage
+          sudo modprobe loop
+          sudo modprobe fuse
+          sudo env GITHUB_ACTIONS=true python3 -B -I -u tests/smoke.py "$FIRMWARE"

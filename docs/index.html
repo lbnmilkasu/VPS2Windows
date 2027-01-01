@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; connect-src 'none'; img-src data:; style-src 'sha256-Fiz00DAxDXlYpHExKRN0hBOD5WVrgD+UG8BbPgMB6DI='; script-src 'sha256-zpxiPRrJ2y+y7BMtjN84++24iK8sm+2y1LiXeVXaggQ='">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#080e17">
+<link rel="icon" href="data:,">
+<title>VPS2Windows · ملف اتصال RDP</title>
+<style>
+* { box-sizing: border-box }
+:root {
+  color-scheme: dark;
+  --mint: #75f2d1;
+  --text: #f2f7fc;
+  --muted: #a5b6c9;
+  --line: #263649;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+body {
+  margin: 0;
+  background: radial-gradient(ellipse 55% 65% at 44% 46%, #102437 0%, transparent 100%), #080e17;
+  color: var(--text);
+  font: 16px/1.7 "Segoe UI", Tahoma, Arial, sans-serif;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+header, main { width: min(calc(100% - 48px), 1000px); margin-inline: auto }
+header { padding: 30px 0; display: flex; align-items: center; justify-content: space-between }
+.brand, button, .account, .tag, .privacy { display: flex; align-items: center; gap: 10px }
+.brand { font: 650 20px/1.1 "Segoe UI", Arial, sans-serif; letter-spacing: -.7px }
+.brand b { color: var(--mint) }
+button, input { font: inherit; color: inherit }
+button { cursor: pointer; justify-content: center; border-radius: 10px; font-weight: 600 }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--mint); outline-offset: 3px }
+#lang { background: #101a27; border: 1px solid var(--line); padding: 7px 14px; font-size: 14px; gap: 8px }
+#lang:hover { background: #1b2c3d; border-color: #46637a }
+.icon { width: 19px; height: 19px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.75 }
+main { margin-block: auto; padding-block: 20px 92px }
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
+  background: #101a28;
+  border-radius: 24px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  box-shadow: 0 30px 90px #0004;
+}
+section, aside { padding: clamp(30px, 4vw, 56px) }
+section { align-self: center }
+.tag { gap: 8px; color: var(--mint); font: 600 12px/1.5 var(--mono); letter-spacing: .08em; width: fit-content }
+h1, h2, p { margin: 0 }
+h1 { font-size: clamp(27px, 3.2vw, 36px); line-height: 1.42; margin-block: 12px 6px }
+:lang(en) h1 { letter-spacing: -.04em }
+p { color: var(--muted); font-size: 15px }
+.fields { display: grid; grid-template-columns: minmax(0, 1fr) 100px; gap: 14px; margin-block: 28px 12px }
+label { min-width: 0; font-size: 15px; font-weight: 600 }
+input {
+  display: block;
+  text-align: left;
+  width: 100%;
+  margin-top: 7px;
+  border: 1px solid #34495e;
+  border-radius: 10px;
+  padding: 14px;
+  background: #0a1220;
+  font: 16px/1.45 var(--mono);
+}
+#port { text-align: center }
+input::placeholder { color: #879ab1; font-size: 14px }
+input[aria-invalid="true"] { border-color: #ff8f88 }
+#error { color: #ffaea9; font-size: 14px }
+#error:empty { display: none }
+.account { font-size: 14px; color: var(--muted); margin-block: 20px 27px; gap: 7px; flex-wrap: wrap }
+.account bdi { color: #e2edf8; font: 15px var(--mono); margin-inline-start: auto }
+#download { width: 100%; min-height: 54px; border: 0; background: var(--mint); color: #052a29; font-weight: 700; font-size: 17px }
+#download:hover { background: #9dffe4 }
+#download:active { background: #59dabb }
+.privacy { justify-content: center; margin-top: 12px; font-size: 13px; gap: 6px; text-align: center }
+.privacy svg { width: 15px }
+#status { color: var(--mint); font-size: 14px; text-align: center }
+#status:not(:empty) { margin-top: 10px }
+aside {
+  background: radial-gradient(ellipse 65% 42% at 50% 21%, #103b4699, transparent), #0c1623;
+  border-inline-start: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 22px;
+  padding-block: 32px 42px;
+}
+.art { display: block; width: 100%; max-width: 330px; margin-inline: auto; height: auto }
+h2 { font-size: 17px; line-height: 1.5; margin-bottom: 5px }
+aside p { font-size: 14px; line-height: 1.8 }
+aside div + div { border-top: 1px solid var(--line); padding-top: 18px }
+@media (max-width: 800px) {
+  header, main { width: min(calc(100% - 32px), 560px) }
+  header { padding-block: 20px }
+  main { padding-block: 10px 36px }
+  .panel { grid-template-columns: 1fr; border-radius: 18px }
+  section, aside { padding: 26px 24px }
+  aside { border-inline-start: none; border-top: 1px solid var(--line); display: grid; grid-template-columns: 100px 1fr; column-gap: 16px; align-items: center }
+  .art { grid-row: span 2 }
+  .fields { margin-top: 22px; grid-template-columns: minmax(0, 1fr) 88px; gap: 10px }
+}
+@media (max-width: 500px) {
+  .brand { font-size: 17px; gap: 7px }
+  #lang { font-size: 13px; padding: 7px 10px }
+  section, aside { padding: 24px 20px }
+  aside { display: flex; align-items: stretch; gap: 17px; background: #0c1623 }
+  .art { display: none }
+  input { padding-inline: 10px }
+  input::placeholder { font-size: 12px }
+  .fields { grid-template-columns: minmax(0, 1fr) 72px }
+}
+@media (max-width: 370px) {
+  .fields { grid-template-columns: 1fr }
+  #port { text-align: left }
+  .brand svg { width: 24px }
+  h1 { font-size: 24px }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand" dir="ltr">
+    <svg width="34" height="36" viewBox="0 0 34 36" fill="none" aria-hidden="true">
+      <path fill="#75f2d1" d="m17 1 16 8-16 8L1 9Z"/>
+      <path fill="#42b9cc" d="M1 13l16 8 16-8v6l-16 8-16-8Z"/>
+      <path fill="#338bc1" d="M1 23l16 8 16-8v5l-16 8-16-8Z"/>
+    </svg>
+    <span>VPS<b>2</b>Windows</span>
+  </div>
+  <button id="lang" type="button" lang="en">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>
+    </svg>
+    <span id="language">English</span>
+  </button>
+</header>
+<main>
+  <div class="panel">
+    <section aria-labelledby="heading">
+      <div class="tag" dir="ltr">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-5 0h10"/></svg>
+        REMOTE DESKTOP
+      </div>
+      <h1 id="heading" data-en="Create an RDP file">إنشاء ملف اتصال RDP</h1>
+      <p data-en="Enter the address of your Windows server to create a Remote Desktop shortcut.">أدخل عنوان خادم Windows لإنشاء اختصار يفتح تطبيق سطح المكتب البعيد.</p>
+      <form id="generator" autocomplete="off" novalidate>
+        <div class="fields">
+          <label>
+            <span data-en="Server address">عنوان الخادم</span>
+            <input id="host" dir="ltr" type="text" placeholder="vps.example.com" autocomplete="off" autocapitalize="none" spellcheck="false" required aria-describedby="error">
+          </label>
+          <label>
+            <span data-en="Port">المنفذ</span>
+            <input id="port" dir="ltr" type="text" value="3389" inputmode="numeric" autocomplete="off" required aria-describedby="error">
+          </label>
+        </div>
+        <p id="error" role="alert"></p>
+        <div class="account">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 6 0 0 1 16 0v1"/></svg>
+          <span data-en="Username">اسم المستخدم</span><bdi dir="ltr">Administrator</bdi>
+        </div>
+        <button id="download" type="submit">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+          <span data-en="Download RDP file">تنزيل ملف RDP</span>
+        </button>
+        <p class="privacy">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>
+          <span data-en="Created in your browser. Your address stays on this device.">يُنشأ الملف في متصفحك ويبقى عنوان الخادم على جهازك.</span>
+        </p>
+        <p id="status" role="status"></p>
+        <noscript>فعّل JavaScript لإنشاء الملف. Enable JavaScript to create the file.</noscript>
+      </form>
+    </section>
+    <aside>
+      <svg class="art" viewBox="0 0 330 166" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+          <pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse">
+            <circle cx="1" cy="1" r=".8" fill="#426d80" opacity=".55"/>
+          </pattern>
+          <linearGradient id="top" x1="0" x2="1" y1="0" y2="1">
+            <stop stop-color="#358b9b"/><stop offset="1" stop-color="#133849"/>
+          </linearGradient>
+          <linearGradient id="front">
+            <stop stop-color="#22465c"/><stop offset="1" stop-color="#153042"/>
+          </linearGradient>
+          <g id="rack" stroke-linejoin="round">
+            <path d="M99 49L165 18L231 49L165 80Z" fill="url(#top)" stroke="#73d9d0"/>
+            <path d="M99 49L165 80V98L99 67Z" fill="url(#front)" stroke="#4890a9"/>
+            <path d="M165 80L231 49V67L165 98Z" fill="#102538" stroke="#33768e"/>
+            <path d="M109 63L131 73" stroke="#86ebcf" stroke-width="2" stroke-linecap="round"/>
+            <g fill="#72ffcf"><circle cx="150" cy="82" r="1.7"/><circle cx="156" cy="85" r="1.7"/></g>
+            <path d="M177 83L211 67" stroke-width="3" stroke="#2d5c71" stroke-dasharray="1.5 3"/>
+          </g>
+        </defs>
+        <rect width="330" height="166" fill="url(#dots)"/>
+        <g stroke="#408099" stroke-linejoin="round">
+          <path d="M109 104L65 84H17m104 30L67 139H32m63-37H48l-18 9M220 97l47-22h45m-104 39 58 25h30m-60-39h32l20 10h18"/>
+          <path d="m165 66 86 41-86 42-86-42Z" fill="#183a4b"/>
+        </g>
+        <g fill="#75f2d1">
+          <circle cx="17" cy="84" r="3"/><circle cx="32" cy="139" r="2"/><circle cx="30" cy="111" r="2"/>
+          <circle cx="312" cy="75" r="2"/><circle cx="296" cy="139" r="3"/><circle cx="306" cy="110" r="2"/>
+        </g>
+        <use href="#rack" y="44"/><use href="#rack" y="22"/><use href="#rack"/>
+        <path d="m140 49 25-12 25 12-25 12Zm12-6 26 12m0-12-26 12" stroke="#88f7dc" stroke-width="2" stroke-linejoin="round"/>
+      </svg>
+      <div>
+        <h2 data-en="Install Windows first">ثبّت Windows أولًا</h2>
+        <p data-en="Run the VPS2Windows installer over SSH. Save the Administrator password when it appears. You’ll see it only once, before the disk is erased.">شغّل مثبّت VPS2Windows عبر SSH. احفظ كلمة مرور Administrator عند ظهورها. ستظهر مرة واحدة فقط قبل مسح القرص.</p>
+      </div>
+      <div>
+        <h2 data-en="Connect after Windows starts">اتصل بعد إقلاع Windows</h2>
+        <p data-en="Open the file and enter the password in Remote Desktop. The clipboard is shared. Local drives stay private.">افتح الملف وأدخل كلمة المرور في تطبيق سطح المكتب البعيد. ستتم مشاركة الحافظة وتبقى أقراص جهازك خاصة.</p>
+      </div>
+    </aside>
+  </div>
+</main>
+<script>
+'use strict';
+
+function ipv4(address) {
+  const parts = address.split('.');
+  return parts.length === 4 && parts.every(part =>
+    /^(0|[1-9][0-9]{0,2})$/.test(part) && Number(part) <= 255
+  );
+}
+
+function validHost(host) {
+  if (!host || host.length > 253 || /[^A-Za-z0-9.-]/.test(host)) return false;
+  if (ipv4(host)) return true;
+  const labels = host.split('.');
+  const domain = labels[labels.length - 1];
+  return labels.length >= 2 &&
+    (/^[A-Za-z]{2,63}$/.test(domain) || /^xn--[A-Za-z0-9-]+$/i.test(domain)) &&
+    labels.every(label => /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/.test(label));
+}
+
+function validPort(port) {
+  return /^[1-9][0-9]{0,4}$/.test(port) && Number(port) <= 65535;
+}
+
+function connectionFile(host, port) {
+  if (!validHost(host) || !validPort(port)) throw new Error('Invalid endpoint');
+  return [
+    'full address:s:' + host.toLowerCase() + ':' + port,
+    'username:s:Administrator',
+    'prompt for credentials:i:1',
+    'enablecredsspsupport:i:1',
+    'authentication level:i:2',
+    'screen mode id:i:2',
+    'redirectclipboard:i:1',
+    'redirectdrives:i:0',
+    'drivestoredirect:s:',
+    'redirectprinters:i:0',
+    'redirectcomports:i:0',
+    'redirectsmartcards:i:0',
+    'autoreconnection enabled:i:1',
+    'networkautodetect:i:1',
+    'bandwidthautodetect:i:1',
+    ''
+  ].join('\r\n');
+}
+
+const el = id => document.getElementById(id);
+const host = el('host');
+const port = el('port');
+const translations = Array.from(document.querySelectorAll('[data-en]'), item => ({
+  item, ar: item.textContent, en: item.dataset.en
+}));
+const messages = {
+  ar: {
+    host: 'أدخل عنوان IPv4 أو اسم نطاق كاملًا مثل vps.example.com دون رابط أو رقم منفذ.',
+    port: 'أدخل رقم منفذ من 1 إلى 65535.',
+    created: 'ملف VPS2Windows.rdp جاهز. افتحه بعد تشغيل الخادم.',
+    failed: 'تعذّر إنشاء الملف. جرّب متصفحًا آخر يدعم التنزيل المحلي.'
+  },
+  en: {
+    host: 'Enter an IPv4 address or a full domain such as vps.example.com without a URL or port.',
+    port: 'Enter a port number from 1 to 65535.',
+    created: 'VPS2Windows.rdp is ready. Open it after the server starts.',
+    failed: 'Could not create the file. Try a browser that supports local downloads.'
+  }
+};
+let lang = 'ar';
+let current = '';
+function feedback(key) {
+  current = key;
+  const success = key === 'created';
+  el('status').textContent = success ? messages[lang][key] : '';
+  el('error').textContent = key && !success ? messages[lang][key] : '';
+  host.setAttribute('aria-invalid', String(key === 'host'));
+  port.setAttribute('aria-invalid', String(key === 'port'));
+}
+el('lang').addEventListener('click', () => {
+  lang = lang === 'ar' ? 'en' : 'ar';
+  const arabic = lang === 'ar';
+  document.documentElement.lang = lang;
+  document.documentElement.dir = arabic ? 'rtl' : 'ltr';
+  document.title = arabic ? 'VPS2Windows · ملف اتصال RDP' : 'VPS2Windows · RDP file';
+  el('lang').lang = arabic ? 'en' : 'ar';
+  el('language').textContent = arabic ? 'English' : 'العربية';
+  for (const row of translations) row.item.textContent = row[lang];
+  feedback(current);
+});
+
+const fragment = location.hash.slice(1);
+if (ipv4(fragment)) host.value = fragment;
+el('generator').addEventListener('input', () => feedback(''));
+el('generator').addEventListener('submit', event => {
+  event.preventDefault();
+  if (!validHost(host.value)) {
+    feedback('host');
+    host.focus();
+    return;
+  }
+  if (!validPort(port.value)) {
+    feedback('port');
+    port.focus();
+    return;
+  }
+  const link = document.createElement('a');
+  let url;
+  try {
+    const file = new Blob([connectionFile(host.value, port.value)], {type: 'application/x-rdp'});
+    url = URL.createObjectURL(file);
+    link.href = url;
+    link.download = 'VPS2Windows.rdp';
+    document.body.appendChild(link);
+    link.click();
+    feedback('created');
+  } catch {
+    feedback('failed');
+  } finally {
+    link.remove();
+    if (url) setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+});
+</script>
+</body>
+</html>

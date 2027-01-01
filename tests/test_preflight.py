@@ -67,6 +67,8 @@ class HostTests(unittest.TestCase):
         self.replace('_run').side_effect = self.run_fake
         self.replace('_read').side_effect = self.read_fake
         self.replace('_free').side_effect = self.space.__getitem__
+        self.controller = self.replace('_controller')
+        self.controller.return_value = True
 
     def replace(self, name):
         item = patch.object(pf, name)
@@ -94,6 +96,10 @@ class HostTests(unittest.TestCase):
     def rejected(self, pattern):
         with self.assertRaisesRegex((ValueError, RuntimeError), pattern):
             pf.inspect_host()
+
+    def test_unknown_controller(self):
+        self.controller.return_value = False
+        self.rejected('VirtIO SCSI')
 
     def test_static_root_boot(self):
         self.assertEqual(pf.inspect_host(), {

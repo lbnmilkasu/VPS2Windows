@@ -81,6 +81,13 @@ def _mount(path):
     return m
 
 
+def _controller(name):
+    path = Path('/sys/class/block', name).resolve(strict=True)
+    expected = {'s': 'virtio_scsi', 'v': 'virtio_blk', 'n': 'nvme'}[name[0]]
+    return any((p / 'driver').is_symlink() and (p / 'driver').resolve().name == expected
+               for p in path.parents)
+
+
 def _storage(firmware, kernel, check_space=True):
     fields = 'NAME,TYPE,MAJ:MIN,SIZE,LOG-SEC,RO,RM,FSTYPE,UUID,PARTUUID,PTTYPE'
     devices = json.loads(_run('lsblk', '--json', '--bytes', '--output', fields))['blockdevices']
@@ -89,6 +96,7 @@ def _storage(firmware, kernel, check_space=True):
     disk = disks[0]
     name = disk['name']
     _require(re.fullmatch(r'(?:[sv]d[a-z]+|nvme\d+n\d+)', name), 'Unsupported disk type')
+    _require(_controller(name), 'Requires VirtIO SCSI, VirtIO block or NVMe storage')
     _require(disk['pttype'] in ('gpt', 'dos'), 'Unsupported partition table')
     size = int(disk['size'])
     _require(int(disk['log-sec']) == 512 and size % 512 == 0, 'Requires 512-byte logical sectors')

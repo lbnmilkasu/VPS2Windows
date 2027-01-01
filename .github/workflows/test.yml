@@ -24,3 +24,17 @@ jobs:
         run: |
           python3 -m unittest discover -s tests -v
           if test -f tests/test_generator.js; then node tests/test_generator.js; fi
+  ramboot:
+    # Never run pull request code as root in this job.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test the offline boot and copy on a temporary file in QEMU
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get install -y --no-install-recommends linux-image-virtual qemu-system-x86 seabios busybox-static zstd cpio fdisk grub-common libssl-dev
+          sudo env GITHUB_ACTIONS=true python3 -I -B -u tests/ramboot.py

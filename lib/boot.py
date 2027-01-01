@@ -61,9 +61,14 @@ def build(work, project, host, geometry):
     os.mknod(stage / "dev/console", stat.S_IFCHR | 0o600, os.makedev(5, 1))
     busybox = next((work / "busybox-pkg").rglob("busybox"))
     tools = set(output(str(busybox), "--list").split())
-    needed = set("sh mount cat grep tr sha256sum od dd touch insmod sleep reboot sync poweroff".split())
+    needed = set("sh mount cat grep tr sha256sum xxd dd touch insmod sleep reboot sync poweroff".split())
     if not needed <= tools:
         raise RuntimeError("Missing BusyBox tools: " + str(needed - tools))
+    sample = bytes(range(16))
+    if subprocess.check_output([str(busybox), "xxd", "-p"], input=sample).strip() != sample.hex().encode():
+        raise RuntimeError("BusyBox cannot check the root UUID")
+    for name in needed:
+        (stage / "bin" / name).symlink_to("busybox")
     shutil.copyfile(busybox, stage / "bin/busybox")
     shutil.copyfile(project / "boot/init", stage / "init")
     shutil.copyfile(work / "transfer", stage / "transfer")
@@ -96,7 +101,7 @@ def build(work, project, host, geometry):
     insmod part_msdos
     insmod ext2
     search --no-floppy --fs-uuid --set=root {host['boot_uuid']}
-    linux {prefix}/vmlinuz-{host['kernel']} console=tty0 console=ttyS0,115200 vps2w={token}
+    linux {prefix}/vmlinuz-{host['kernel']} console=tty0 console=ttyS0,115200 vps2w={token} panic=15
     initrd {prefix}/vps2w-{token}.img
 }}
 """)

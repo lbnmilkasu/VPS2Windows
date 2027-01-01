@@ -1,0 +1,26 @@
+name: Tests
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install build tools
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get install -y fdisk gcc libssl-dev busybox-static cpio
+      - name: Syntax and static binary
+        run: |
+          for file in install.sh lib/*.sh; do bash -n "$file"; done
+          busybox sh -n boot/init
+          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -static -o "$RUNNER_TEMP/transfer" boot/transfer.c -lcrypto -ldl -pthread
+          file "$RUNNER_TEMP/transfer" | grep 'statically linked'
+      - name: Test only regular files and synthetic host descriptions
+        run: |
+          python3 -m unittest discover -s tests -v
+          if test -f tests/test_generator.js; then node tests/test_generator.js; fi

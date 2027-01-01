@@ -1,0 +1,41 @@
+#!/bin/busybox sh
+# The entire program runs from initramfs. No filesystem on the target is mounted.
+export PATH=/bin
+/bin/busybox mount -t devtmpfs devtmpfs /dev || exit 1
+/bin/busybox mount -t proc proc /proc || exit 1
+/bin/busybox --install -s /bin || exit 1
+mount -t sysfs sysfs /sys || exit 1
+exec </dev/console >/dev/console 2>&1
+abort() {
+    echo "VPS2Windows stopped before the first write: $1. Returning to Linux."
+    sleep 10
+    reboot -f
+    while :; do sleep 60; done
+}
+. /identity
+grep -qw "vps2w=$token" /proc/cmdline || abort token
+[ "$(cat /sys/class/dmi/id/product_uuid | tr A-F a-f)" = "$dmi" ] || abort machine
+sha256sum -c /manifest || abort checksum
+while read -r module; do
+    [ -z "$module" ] || insmod "$module" || abort module
+done < /drivers
+i=0
+while [ ! -b "/dev/$part" ] && [ "$i" -lt 45 ]; do
+    i=$((i+1))
+    sleep 1
+done
+[ -b "/dev/$part" ] && [ -b "/dev/$disk" ] || abort device
+[ "$(cat /sys/block/"$disk"/size)" = "$sectors" ] || abort size
+[ "$(cat /sys/block/"$disk"/"$part"/start)" = "$start" ] || abort offset
+[ "$(cat /sys/block/"$disk"/"$part"/size)" = "$length" ] || abort length
+fsid=$(dd if="/dev/$part" bs=1 skip=1128 count=16 2>/dev/null | od -An -tx1 | tr -d ' \n')
+[ "$fsid" = "$rootid" ] || abort filesystem
+touch /verified-vps2w || abort marker
+/transfer /plan "/dev/$disk"
+status=$?
+case "$status" in
+    0) echo "Verified. Starting Windows."; sync; sleep 2; reboot -f ;;
+    1) abort transfer ;;
+    *) echo "Disk operation failed. Restore the provider snapshot manually. Halting."; sync; sleep 20; poweroff -f ;;
+esac
+while :; do sleep 60; done

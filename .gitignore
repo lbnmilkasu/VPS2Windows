@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*.iso
+*.raw
+*.img
+*.key
+*.pem
+*.rdp
+.env
+.venv/
+*.log
+*.pack
+setup-password
+Administrator.xml
+unattend.xml

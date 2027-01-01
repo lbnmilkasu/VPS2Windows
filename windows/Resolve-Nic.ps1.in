@@ -1,0 +1,5 @@
+# The name assigned by Windows can vary. Only select the Linux uplink's MAC.
+$ErrorActionPreference = 'Stop'
+$nics = @(Get-NetAdapter | Where-Object MacAddress -eq '@MAC@')
+if ($nics.Count -ne 1 -or $nics[0].ifIndex -lt 1) { exit 1 }
+Write-Output ([int]$nics[0].ifIndex)

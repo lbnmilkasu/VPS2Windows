@@ -1,0 +1,49 @@
+@echo off
+setlocal EnableExtensions DisableDelayedExpansion
+set "scriptdir=%~dp0"
+call :provision > "%SystemRoot%\Temp\VPS2Windows.log" 2>&1
+exit /b %errorlevel%
+
+:provision
+if exist "%SystemRoot%\Panther\unattend.xml" del /f /q "%SystemRoot%\Panther\unattend.xml"
+net.exe user Administrator /active:yes || exit /b 1
+
+rem Keep RDP disabled until NLA and the selected firewall scope are configured.
+set "ts=HKLM\SYSTEM\CurrentControlSet\Control\Terminal Server"
+reg.exe add "%ts%\WinStations\RDP-Tcp" /v UserAuthentication /t REG_DWORD /d 1 /f || exit /b 1
+netsh.exe advfirewall firewall set rule group="Remote Desktop" new enable=no || exit /b 1
+netsh.exe advfirewall firewall add rule name="VPS2Windows RDP" dir=in action=allow protocol=TCP localport=3389 remoteip=@SCOPE@ profile=any || exit /b 1
+sc.exe config TermService start= auto || exit /b 1
+reg.exe add "%ts%" /v fDenyTSConnections /t REG_DWORD /d 0 /f || exit /b 1
+sc.exe start TermService
+
+rem Server 2022 includes WMIC as a fallback if PowerShell is unavailable.
+set "nic="
+for /l %%R in (1,1,30) do (
+    for /f %%I in ('powershell.exe -NoProfile -NonInteractive -File "%scriptdir%Resolve-Nic.ps1" 2^>nul ^| findstr.exe /r /x "[0-9][0-9]*"') do set "nic=%%I"
+    if defined nic goto configure
+    for /f "tokens=2 delims==" %%I in ('wmic.exe nic where "MACAddress='@MAC@'" get InterfaceIndex /value 2^>nul ^| findstr.exe /b /i "InterfaceIndex="') do set "nic=%%I"
+    if defined nic goto configure
+    ping.exe -n 3 127.0.0.1 >nul
+)
+echo No matching interface for @MAC@
+exit /b 1
+
+:configure
+echo Configuring interface %nic%
+for /l %%R in (1,1,5) do (
+    call :network && goto ready
+    ping.exe -n 3 127.0.0.1 >nul
+)
+echo Network configuration failed.
+exit /b 1
+
+:network
+@NETWORK@
+exit /b 0
+
+:ready
+ipconfig.exe /all
+qwinsta.exe
+cscript.exe //NoLogo //T:90 "%SystemRoot%\System32\slmgr.vbs" /ato
+exit /b 0

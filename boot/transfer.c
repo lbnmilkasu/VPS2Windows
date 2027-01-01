@@ -3,7 +3,7 @@
 #include <fcntl.h>
 #include <inttypes.h>
 #include <linux/fs.h>
-#include <openssl/sha.h>
+#include <sha2.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -30,7 +30,10 @@ static int by_offset(const void *aa,const void *bb) {
 static void read_checked(int fd, const struct chunk *c, int which) {
     unsigned char hash[SHA256_DIGEST_LENGTH];
     CHECK(pread(fd,buffer,c->len,c->pos[which])==(ssize_t)c->len);
-    CHECK(SHA256(buffer,c->len,hash)!=NULL);
+    SHA2_CTX ctx;
+    SHA256Init(&ctx);
+    SHA256Update(&ctx,buffer,c->len);
+    SHA256Final(hash,&ctx);
     CHECK(!memcmp(c->digest,hash,sizeof hash));
 }
 static void zero_gap(int fd,U from,U to) {

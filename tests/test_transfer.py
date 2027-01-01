@@ -24,8 +24,8 @@ class TransferTests(unittest.TestCase):
         self.device = self.cwd / "disk.bin"
         self.script = self.cwd / "plan"
         self.bin = self.cwd / "sim"
-        subprocess.run(["gcc", "-O2", "-DTEST_FILE", "-Wall", "-Wextra", "-Werror",
-                        str(ROOT / "boot/transfer.c"), "-lcrypto", "-o", str(self.bin)], check=True)
+        subprocess.run(["gcc", "-O2", "-static", "-DTEST_FILE", "-Wall", "-Wextra", "-Werror",
+                        str(ROOT / "boot/transfer.c"), "-lmd", "-o", str(self.bin)], check=True)
         self.data = bytearray(b"\x33" * (12 * MB))
         self.data[2 * MB:3 * MB] = b"A" * MB
         self.data[2 * MB + 510:2 * MB + 512] = b"\x55\xaa"
